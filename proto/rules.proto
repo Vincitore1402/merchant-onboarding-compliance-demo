@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package compliance.rules.v1;
+
+service RulesService {
+  rpc EvaluateMerchant(EvaluateMerchantRequest) returns (EvaluateMerchantResponse);
+}
+
+message EvaluateMerchantRequest {
+  string merchantId = 1;
+  string legalName = 2;
+  string country = 3;
+}
+
+message EvaluateMerchantResponse {
+  string decision = 1;
+  string reason = 2;
+  string rulesetVersion = 3;
+}

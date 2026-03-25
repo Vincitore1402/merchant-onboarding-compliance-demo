@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: merchant-onboarding-postgres
+    environment:
+      POSTGRES_DB: compliance_demo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d compliance_demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: redpandadata/redpanda:v24.3.6
+    container_name: merchant-onboarding-kafka
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - "512M"
+      - --reserve-memory
+      - "0M"
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - "PLAINTEXT://0.0.0.0:9092,OUTSIDE://0.0.0.0:9094"
+      - --advertise-kafka-addr
+      - "PLAINTEXT://kafka:9092,OUTSIDE://localhost:9094"
+      - --pandaproxy-addr
+      - "0.0.0.0:8082"
+      - --advertise-pandaproxy-addr
+      - "kafka:8082"
+    ports:
+      - "9094:9094"
+      - "9644:9644"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy: true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: merchant-onboarding-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/compliance_demo
+      KAFKA_BROKERS: kafka:9092
+      GRPC_RULES_TARGET: 127.0.0.1:50051
+      GRPC_RULES_HOST: 0.0.0.0
+    ports:
+      - "3000:3000"
+      - "50051:50051"
+
+volumes:
+  postgres_data:
